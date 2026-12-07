@@ -38,3 +38,106 @@
 @media(max-width:540px){.controller-controls{padding-left:12px;padding-right:12px}.dual-stick-deck{gap:8px}.joystick-pad{width:min(42vw, 30vh, 240px);min-width:130px}.joystick-heading{width:100%;gap:7px}.joystick-heading b{font-size:15px}.joystick-heading small{font-size:6px}.joystick-index{width:25px;height:25px;font-size:8px}.controller-game-header h2{font-size:30px}}
 @media(max-height:680px) and (orientation:landscape){.controller-topbar{height:44px}.controller-controls{min-height:calc(100dvh - 44px);padding:8px 22px 8px;gap:4px}.controller-game-header h2{font-size:26px}.controller-game-header{align-items:center}.controller-color-line{margin:7px 0 5px}.control-instruction{margin:0;font-size:7px}.dual-stick-deck{grid-template-columns:1fr 1fr;gap:12px;padding:2px 0}.joystick-module{gap:4px}.joystick-pad{width:min(27vh, 26vw, 210px);min-width:120px}.joystick-heading{width:min(100%,210px)}.joystick-heading b{font-size:13px}.joystick-hint{font-size:6px}.controller-bottom{padding-top:2px}.controller-health{width:90px}}
 @media(min-width:900px){.controller-controls{min-height:calc(100dvh - 62px)}}
+
+/* Game library and persistent pilot standings */
+.game-selector{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;margin:0 0 17px;align-items:stretch;padding:24px 27px;background:linear-gradient(120deg,rgba(30,43,57,.98),rgba(21,30,43,.98));}
+.game-selector-main h3{font:800 34px/.95 var(--display);margin:10px 0 16px;letter-spacing:.5px}
+.game-selector-main h3 span,.lobby-leaderboard h4 span{color:var(--acid)}
+.game-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.game-mode-card{position:relative;display:grid;grid-template-columns:76px 1fr;grid-template-rows:auto auto auto;align-items:center;column-gap:14px;min-height:112px;padding:13px 15px;background:rgba(11,18,28,.48);border:1px solid rgba(214,225,237,.13);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .18s,background .18s,transform .18s;}
+.game-mode-card:hover{border-color:rgba(213,240,94,.5);transform:translateY(-2px)}
+.game-mode-card.selected{border-color:var(--acid);background:rgba(213,240,94,.075);box-shadow:inset 3px 0 0 var(--acid)}
+.game-mode-card>strong{font:800 22px var(--display);letter-spacing:.7px;align-self:end}
+.game-mode-card>small{font:7px var(--mono);letter-spacing:.7px;color:#8d9baa;align-self:start;margin-top:3px}
+.mode-index{position:absolute;right:12px;top:9px;font:8px var(--mono);color:#69798a}
+.mode-art{grid-row:1/4;position:relative;width:70px;height:70px;display:block;overflow:hidden;background:radial-gradient(circle,rgba(213,240,94,.18),transparent 72%);}
+.tank-mode-art:before{content:"";position:absolute;left:13px;top:22px;width:43px;height:27px;background:linear-gradient(135deg,#d7e77a,#617b48);border:4px solid #26382f;transform:skew(-13deg);}
+.tank-mode-art:after{content:"";position:absolute;left:31px;top:13px;width:20px;height:23px;background:#879f54;border:2px solid #d4e77a;transform:rotate(22deg)}
+.tank-mode-art i,.tank-mode-art b{position:absolute;z-index:1;bottom:11px;width:12px;height:4px;background:#b7cc72;box-shadow:0 0 11px #b7cc72}
+.tank-mode-art i{left:13px}.tank-mode-art b{right:11px}
+.space-mode-art{background:radial-gradient(circle at 50% 48%,rgba(89,142,255,.24),transparent 72%)}
+.space-mode-art:before{content:"";position:absolute;left:25px;top:12px;width:20px;height:48px;background:linear-gradient(180deg,#e1ecff,#4d7cc1);clip-path:polygon(50% 0,70% 43%,100% 84%,60% 76%,50% 100%,40% 76%,0 84%,30% 43%);filter:drop-shadow(0 0 8px #72bfff)}
+.space-mode-art:after{content:"";position:absolute;left:8px;top:14px;width:8px;height:8px;border-radius:50%;background:#9eb9ff;box-shadow:47px 43px 0 -2px #e2d5b0,9px 45px 0 -3px #8bb2ff,49px 9px 0 -3px #8bb2ff}
+.space-mode-art i,.space-mode-art b,.space-mode-art em{position:absolute;border-radius:50%;border:2px solid rgba(170,188,220,.7);background:linear-gradient(140deg,#8995a6,#303b4e);width:13px;height:13px;}
+.space-mode-art i{left:5px;bottom:9px}.space-mode-art b{right:4px;top:25px;width:17px;height:17px}.space-mode-art em{left:10px;top:4px;width:7px;height:7px}
+.mode-selected{display:none;position:absolute;right:10px;bottom:8px;font:7px var(--mono);letter-spacing:1px;color:var(--acid)}
+.game-mode-card.selected .mode-selected{display:block}
+.game-selector-note{margin-top:13px;font:8px var(--mono);letter-spacing:.8px;color:#778798}
+.lobby-leaderboard{border-left:1px solid var(--line);padding-left:24px;display:flex;flex-direction:column;min-width:0}
+.lobby-leaderboard h4{font:800 25px/.95 var(--display);margin:9px 0 13px}
+.leaderboard-list{display:flex;flex-direction:column;gap:6px;min-width:0}
+.leaderboard-row{display:grid;grid-template-columns:25px minmax(0,1fr) 42px;align-items:center;gap:8px;padding:7px 9px;background:rgba(6,12,21,.3);border:1px solid rgba(214,225,237,.07);min-width:0}
+.leaderboard-rank{font:9px var(--mono);color:#7e8da0}
+.leaderboard-row strong{font:700 12px var(--display);letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leaderboard-row>b{font:9px var(--mono);color:var(--acid);text-align:right}
+.leaderboard-empty{padding:13px 9px;border:1px dashed rgba(214,225,237,.12);font:8px var(--mono);letter-spacing:1px;color:#788697}
+.controller-wins{color:var(--acid)!important}
+.pilot-eliminated .joystick-pad{opacity:.34;filter:grayscale(.7);pointer-events:none}
+.pilot-eliminated .controller-color-line{filter:grayscale(1);opacity:.4}
+
+/* Cinematic round result screen */
+.round-over{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:90px 18px 76px;background:rgba(4,8,16,.48);backdrop-filter:blur(7px);pointer-events:auto;}
+.round-over-card{width:min(610px,94vw);max-height:100%;overflow:auto;padding:clamp(22px,4vw,38px);background:linear-gradient(145deg,rgba(25,36,54,.97),rgba(10,17,29,.98));border:1px solid rgba(130,169,220,.28);box-shadow:0 25px 100px rgba(0,0,0,.56),inset 0 1px rgba(255,255,255,.06);}
+.round-over-card h2{font:900 clamp(42px,7vw,64px)/.9 var(--display);letter-spacing:.4px;margin:16px 0 9px}
+.round-over-card h2 span{color:var(--acid)}
+.round-over-card p{color:#9aaabd;font-size:12px;line-height:1.7;margin-bottom:12px}
+.round-winner-stat{font:9px var(--mono);letter-spacing:1.5px;color:var(--acid);padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.round-leaderboard-wrap{margin-top:18px}
+.round-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.round-actions .btn{flex:1;min-width:150px}
+@media(max-width:900px){.game-selector{grid-template-columns:1fr}.lobby-leaderboard{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}.lobby-leaderboard .leaderboard-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.game-selector{padding:18px 16px;gap:17px}.game-selector-main h3{font-size:29px}.game-mode-grid{grid-template-columns:1fr}.game-mode-card{min-height:96px;grid-template-columns:64px 1fr}.mode-art{transform:scale(.85);transform-origin:left center}.lobby-leaderboard .leaderboard-list{grid-template-columns:1fr 1fr}.round-over{padding:65px 10px 75px}.round-over-card{padding:20px 17px}.round-over-card h2{font-size:42px}.round-actions{flex-direction:column}.round-actions .btn{width:100%}}
+
+.game-screen.space-mode{background:#050a17}.game-screen.space-mode .top-hud{background:linear-gradient(180deg,rgba(4,8,18,.92),rgba(4,8,18,0))}.game-screen.space-mode .bottom-hud{background:linear-gradient(0deg,rgba(4,8,18,.94),rgba(4,8,18,0))}.game-screen.space-mode .brand-mark{background:#9bc4ff;color:#101a2b}.game-screen.space-mode .hud-stat strong{color:#a8cbff}.game-screen.space-mode .hud-brand b{color:#a8cbff}
+
+/* Space-flight controller accents and pilot ship badge */
+.controller-app.space-mode{background:radial-gradient(ellipse at 50% -12%,#243a5b 0%,#111b2c 55%,#090f1c 100%)}
+.controller-app.space-mode .controller-online i,.controller-app.space-mode .controller-pulse{background:#91baff;box-shadow:0 0 12px rgba(145,186,255,.72)}
+.controller-app.space-mode .controller-eyebrow{color:#9dc3ff}
+.controller-app.space-mode .health-track i{background:#91baff}
+.assigned-tank-visual.space-unit{width:70px;height:52px;border:0!important;clip-path:polygon(50% 0,61% 33%,96% 74%,78% 83%,59% 75%,55% 100%,45% 100%,41% 75%,22% 83%,4% 74%,39% 33%);filter:drop-shadow(0 0 12px color-mix(in srgb,var(--player-color,var(--acid)) 45%,transparent));position:relative}
+.assigned-tank-visual.space-unit:after{left:31px;top:15px;width:8px;height:13px;background:#b9edff;border:0;box-shadow:0 0 10px #75d8ff}
+
+
+/* UFO Cow Abduction — pasture mode and tractor-beam controller */
+.cow-mode-art{background:radial-gradient(circle at 50% 45%,rgba(185,207,130,.25),transparent 72%);}
+.cow-mode-art:before{content:"";position:absolute;left:13px;top:24px;width:45px;height:17px;border-radius:50%;background:linear-gradient(180deg,#dce6df,#71858a 60%,#394950);border:2px solid #d5e5d6;box-shadow:0 0 12px rgba(168,219,193,.4);}
+.cow-mode-art:after{content:"";position:absolute;left:27px;top:13px;width:17px;height:16px;border-radius:50% 50% 35% 35%;background:linear-gradient(180deg,#bce8dc,#6d9a9a);border:1px solid #e5f4e7;}
+.cow-mode-art i{position:absolute;left:22px;top:43px;width:28px;height:22px;background:linear-gradient(180deg,rgba(224,238,164,.62),rgba(224,238,164,0));clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);}
+.cow-mode-art b{position:absolute;left:5px;bottom:8px;width:9px;height:7px;border-radius:50%;background:#f0eee0;box-shadow:8px 1px 0 -2px #252b2b,48px -1px 0 1px #f0eee0;}
+.cow-mode-art em{position:absolute;right:5px;top:8px;width:4px;height:4px;border-radius:50%;background:#d5f05e;box-shadow:0 0 9px #d5f05e;}
+.game-screen.cow-mode{background:#18231e;}
+.game-screen.cow-mode .top-hud{background:linear-gradient(180deg,rgba(18,29,25,.92),rgba(18,29,25,0));}
+.game-screen.cow-mode .bottom-hud{background:linear-gradient(0deg,rgba(18,29,25,.94),rgba(18,29,25,0));}
+.game-screen.cow-mode .brand-mark{background:#c5d58a;color:#17251d;}
+.game-screen.cow-mode .hud-stat strong,.game-screen.cow-mode .hud-brand b{color:#d4e8a0;}
+.cow-scoreboard{position:absolute;z-index:4;right:22px;top:78px;width:min(220px,38vw);padding:10px 12px;background:rgba(18,29,24,.78);border:1px solid rgba(220,234,200,.22);backdrop-filter:blur(8px);pointer-events:none;}
+.cow-scoreboard-title{font:8px var(--mono);letter-spacing:1.5px;color:#d2e3a0;padding-bottom:7px;border-bottom:1px solid rgba(220,234,200,.15);margin-bottom:5px;}
+.cow-score-row{display:grid;grid-template-columns:20px 7px minmax(0,1fr) 42px;align-items:center;gap:7px;padding:4px 0;}
+.cow-score-rank{font:8px var(--mono);color:#97a994;}
+.cow-score-row i{width:7px;height:7px;border-radius:50%;background:var(--pilot-color);box-shadow:0 0 8px var(--pilot-color);}
+.cow-score-row strong{font:700 10px var(--display);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cow-score-row b{font:9px var(--mono);color:#d5e5a7;text-align:right;}
+.controller-app.cow-mode{background:radial-gradient(ellipse at 50% -12%,#53654c 0%,#25352c 51%,#111c19 100%);}
+.controller-app.cow-mode .controller-online i,.controller-app.cow-mode .controller-pulse{background:#c7df8d;box-shadow:0 0 12px rgba(199,223,141,.72);}
+.controller-app.cow-mode .controller-eyebrow{color:#d1e7a0;}
+.controller-app.cow-mode .health-track i{background:#d1e7a0;}
+.controller-controls.cow-mode .dual-stick-deck{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);}
+.controller-controls.cow-mode .move-module .joystick-pad{width:min(33vw,31vh,285px);}
+.cow-beam-module{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(7px,1.4vh,13px);min-width:0;}
+.cow-beam-module .joystick-heading{width:min(100%,330px);}
+.beam-hold-button{width:min(100%,330px);min-height:clamp(175px,29vh,285px);border:1px solid color-mix(in srgb,var(--player-color,var(--acid)) 62%,#e9f0d9);border-radius:18px;background:radial-gradient(circle at 50% 35%,rgba(204,228,160,.22),rgba(26,42,34,.96) 68%);color:#f2f3e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 35px rgba(0,0,0,.4),0 14px 28px rgba(0,0,0,.24),0 0 0 6px rgba(255,255,255,.018);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:filter .12s,border-color .12s;}
+.beam-hold-button:before{content:"";width:84px;height:29px;border-radius:50%;border:2px solid color-mix(in srgb,var(--player-color,var(--acid)) 78%,white);background:linear-gradient(180deg,#e7eee0,#667c79 65%,#334a45);box-shadow:0 0 18px color-mix(in srgb,var(--player-color,var(--acid)) 38%,transparent);}
+.beam-hold-icon{font:38px/ .6 var(--display);color:var(--player-color,var(--acid));text-shadow:0 0 16px color-mix(in srgb,var(--player-color,var(--acid)) 60%,transparent);}
+.beam-hold-button b{font:800 clamp(17px,2.2vw,23px) var(--display);letter-spacing:1.3px;}
+.beam-hold-button small{font:7px var(--mono);letter-spacing:.8px;color:#b9c8b3;text-align:center;padding:0 8px;}
+.beam-hold-button.charging{border-color:var(--player-color,var(--acid));filter:brightness(1.25);box-shadow:inset 0 0 55px color-mix(in srgb,var(--player-color,var(--acid)) 17%,transparent),0 0 22px color-mix(in srgb,var(--player-color,var(--acid)) 25%,transparent);}
+.beam-hold-button.charging .beam-hold-icon{transform:scale(1.18);}
+.beam-charge-track{display:block;width:72%;height:6px;border-radius:20px;background:rgba(225,239,220,.13);overflow:hidden;margin-top:5px;}
+.beam-charge-track i{display:block;width:0;height:100%;background:var(--player-color,var(--acid));box-shadow:0 0 12px var(--player-color,var(--acid));transition:width .04s linear;}
+.cow-controller-score{font:9px var(--mono);letter-spacing:1px;color:#d4e6a6;text-align:center;}
+.assigned-tank-visual.ufo-unit{width:70px;height:48px;border:0!important;border-radius:50%;background:linear-gradient(180deg,#eff4e8,#718783 65%,#344b48)!important;clip-path:ellipse(50% 30% at 50% 55%);filter:drop-shadow(0 0 10px color-mix(in srgb,var(--player-color,var(--acid)) 45%,transparent));position:relative;}
+.assigned-tank-visual.ufo-unit:after{left:25px;top:5px;width:20px;height:22px;border:0;border-radius:50% 50% 35% 35%;background:color-mix(in srgb,var(--player-color,var(--acid)) 55%,#d8f0e4);box-shadow:0 0 11px var(--player-color,var(--acid));}
+@media(max-width:900px){.game-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:620px){.game-mode-grid{grid-template-columns:1fr;}.cow-scoreboard{right:9px;top:59px;width:155px;padding:7px 8px}.cow-score-row{gap:4px}.cow-score-row strong{font-size:9px}.cow-score-row b{font-size:8px}.controller-controls.cow-mode .dual-stick-deck{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:8px}.controller-controls.cow-mode .move-module .joystick-pad{width:min(40vw,30vh,230px);min-width:122px}.beam-hold-button{min-height:min(47vw,29vh,230px);border-radius:14px}.beam-hold-button:before{width:66px;height:24px}.beam-hold-button b{font-size:16px}.beam-hold-button small{font-size:6px}.beam-hold-icon{font-size:31px}}
+@media(max-height:680px) and (orientation:landscape){.controller-controls.cow-mode .dual-stick-deck{grid-template-columns:1fr 1fr}.controller-controls.cow-mode .move-module .joystick-pad{width:min(27vh,26vw,205px);min-width:118px}.beam-hold-button{min-height:min(30vh,180px);max-width:260px}.cow-beam-module{gap:4px}.beam-hold-button:before{width:60px;height:20px}.beam-hold-button b{font-size:15px}.cow-controller-score{font-size:7px}}

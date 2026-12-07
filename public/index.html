@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#10151f" />
-  <title>Tank Arena — Multiplayer</title>
-  <link rel="stylesheet" href="/styles.css?v=20261207-dual-stick-cinematic" />
+  <title>ARENA — Multiplayer Game Ecosystem</title>
+  <link rel="stylesheet" href="/styles.css?v=20261207-ufo-cow-v1" />
   <script type="importmap">
     {
       "imports": {
@@ -15,20 +15,20 @@
     }
   </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script type="module" src="/client.js?v=20261207-dual-stick-cinematic"></script>
+  <script type="module" src="/client.js?v=20261207-ufo-cow-v1"></script>
 </head>
 <body>
   <div class="noise"></div>
 
   <main id="hostApp" class="app hidden">
     <header class="topbar">
-      <a class="brand" href="/"><span class="brand-mark">T</span><span>TANK<span class="brand-light">ARENA</span></span></a>
+      <a class="brand" href="/"><span class="brand-mark">A</span><span>ARENA<span class="brand-light"> / PLAY</span></span></a>
       <div class="topbar-right"><span class="live-dot"></span><span id="serverStatus">SERVER READY</span><span class="topbar-divider"></span><span class="tiny-label">LIVE MULTIPLAYER</span></div>
     </header>
 
     <section id="hostLanding" class="landing layout-shell">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> MULTIPLAYER COMBAT / 3D ARENA</div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> MULTIPLAYER GAME SYSTEM / 3D WORLDS</div>
         <h1>THE ARENA<br /><span>IS YOURS.</span></h1>
         <p class="hero-description">One screen. Every phone is a controller. Build a room, bring your crew, and take control of the battlefield.</p>
         <div class="hero-actions">
@@ -61,9 +61,38 @@
         <div><div class="eyebrow"><span class="eyebrow-line"></span> HOST CONTROL</div><h2>YOUR ROOM IS <span>READY.</span></h2></div>
         <div class="room-code-block"><span>ROOM CODE</span><strong id="roomCode">----</strong></div>
       </div>
+      <section class="game-selector panel">
+        <div class="game-selector-main">
+          <div class="panel-kicker">01 / GAME LIBRARY</div>
+          <h3>CHOOSE YOUR <span>WORLD.</span></h3>
+          <div class="game-mode-grid">
+            <button class="game-mode-card selected" data-game-mode="tank-arena" type="button">
+              <span class="mode-index">01</span><span class="mode-art tank-mode-art"><i></i><b></b></span>
+              <strong>TANK ARENA</strong><small>TACTICAL COMBAT / 3D BATTLEFIELD</small>
+              <span class="mode-selected">SELECTED</span>
+            </button>
+            <button class="game-mode-card" data-game-mode="asteroid-dodge" type="button">
+              <span class="mode-index">02</span><span class="mode-art space-mode-art"><i></i><b></b><em></em></span>
+              <strong>ASTEROID RUN</strong><small>SPACE SURVIVAL / LAST PILOT STANDING</small>
+              <span class="mode-selected">SELECTED</span>
+            </button>
+            <button class="game-mode-card" data-game-mode="ufo-cow-abduction" type="button">
+              <span class="mode-index">03</span><span class="mode-art cow-mode-art"><i></i><b></b><em></em></span>
+              <strong>UFO COW ABDUCTION</strong><small>TRACTOR BEAM / TIMING &amp; RHYTHM · 2–8 PLAYERS</small>
+              <span class="mode-selected">SELECTED</span>
+            </button>
+          </div>
+          <div class="game-selector-note">HOST SELECTS THE GAME · ALL CONNECTED PHONES SWITCH TO THE MATCHING CONTROLS</div>
+        </div>
+        <aside class="lobby-leaderboard">
+          <div class="panel-kicker">HALL OF CHAMPIONS</div>
+          <h4>ALL-TIME <span>WINS</span></h4>
+          <div id="lobbyLeaderboard" class="leaderboard-list"><div class="leaderboard-empty">NO WINS RECORDED YET</div></div>
+        </aside>
+      </section>
       <div class="lobby-grid">
         <div class="join-panel panel">
-          <div class="panel-kicker">01 / CONNECT PLAYERS</div>
+          <div class="panel-kicker">02 / CONNECT PLAYERS</div>
           <h3>SCAN TO<br />JOIN THE FIGHT.</h3>
           <p>For local play, use the same Wi-Fi. With the public hosted link, players can join from any internet connection.</p>
           <div class="qr-frame"><img id="qrImage" alt="QR code to join the game" /><span class="qr-corner tl"></span><span class="qr-corner tr"></span><span class="qr-corner bl"></span><span class="qr-corner br"></span></div>
@@ -71,9 +100,9 @@
           <div class="network-note"><span class="network-icon">⌁</span><span>LOCAL: SAME WI-FI  /  PUBLIC HOST: ANY INTERNET</span></div>
         </div>
         <div class="players-panel panel">
-          <div class="panel-header"><div><div class="panel-kicker">02 / PLAYER ROSTER</div><h3>THE CREW <span id="playerCount">00</span></h3></div><span class="waiting-tag"><i></i> WAITING FOR PLAYERS</span></div>
+          <div class="panel-header"><div><div class="panel-kicker">03 / PLAYER ROSTER</div><h3>THE CREW <span id="playerCount">00</span></h3></div><span class="waiting-tag"><i></i> WAITING FOR PLAYERS</span></div>
           <div id="playerList" class="player-list"><div class="empty-players"><div class="empty-radar">⌖</div><strong>NO TANKS DETECTED</strong><span>Players will appear here when they join.</span></div></div>
-          <div class="lobby-footer"><span>MAXIMUM 12 PLAYERS</span><button id="startGameBtn" class="btn btn-primary" disabled><span>START GAME</span><span class="btn-arrow">↗</span></button></div>
+          <div class="lobby-footer"><span id="lobbyPlayerLimit">MAXIMUM 12 PLAYERS</span><button id="startGameBtn" class="btn btn-primary" disabled><span>START GAME</span><span class="btn-arrow">↗</span></button></div>
         </div>
       </div>
       <button id="backToLanding" class="text-button">← BACK TO HOME</button>
@@ -83,32 +112,48 @@
       <div id="gameViewport" class="game-viewport"></div>
       <div class="game-hud top-hud">
         <div class="hud-brand"><span class="brand-mark small">T</span><span>ARENA / <b>LIVE COMBAT</b></span></div>
-        <div class="hud-center"><span class="live-dot"></span> BATTLE IN PROGRESS</div>
+        <div class="hud-center"><span class="live-dot"></span><span id="gameHudTitle">BATTLE IN PROGRESS</span></div>
         <div class="hud-room">ROOM <strong id="gameRoomCode">----</strong></div>
       </div>
       <div class="game-hud bottom-hud">
         <div class="hud-stat"><span>OPERATIVES</span><strong id="gamePlayerCount">00</strong></div>
-        <div class="hud-instructions"><span>⌖</span> DYNAMIC TOP-DOWN VIEW <i></i> ALL PLAYERS IN FRAME · SCROLL TO ZOOM</div>
-        <button id="endGameBtn" class="btn btn-danger"><span>END SESSION</span></button>
+        <div class="hud-instructions"><span>⌖</span><span id="gameHudInstructions">DYNAMIC TOP-DOWN VIEW · ALL PLAYERS IN FRAME</span></div>
+        <button id="gameLobbyBtn" class="btn btn-secondary"><span>BACK TO LIBRARY</span><span class="btn-arrow">↗</span></button>
       </div>
       <div id="gameToast" class="game-toast hidden"></div>
+      <div id="cowScoreboard" class="cow-scoreboard hidden" aria-live="polite"></div>
+      <div id="spaceGameOver" class="round-over hidden">
+        <div class="round-over-card">
+          <div class="controller-eyebrow" id="roundOverEyebrow">ARENA RECORD / ROUND COMPLETE</div>
+          <h2 id="spaceWinnerTitle">PILOT <span>VICTORIOUS.</span></h2>
+          <p id="spaceWinnerSub">The asteroid field has claimed the rest of the fleet.</p>
+          <div class="round-winner-stat" id="spaceWinnerStat">01 / WIN RECORDED</div>
+          <div class="round-leaderboard-wrap"><div class="panel-kicker">PERSISTENT ARENA HALL OF FAME</div><div id="spaceLeaderboard" class="leaderboard-list"></div></div>
+          <div class="round-actions">
+            <button id="spaceRematchBtn" class="btn btn-primary"><span>REMATCH</span><span class="btn-arrow">↗</span></button>
+            <button id="spaceLobbyBtn" class="btn btn-secondary"><span>CHANGE GAME</span><span class="btn-arrow">↗</span></button>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
   <main id="controllerApp" class="controller-app hidden">
-    <header class="controller-topbar"><a class="brand" href="/"><span class="brand-mark">T</span><span>TANK<span class="brand-light">ARENA</span></span></a><span class="controller-online"><i></i> CONTROLLER</span></header>
+    <header class="controller-topbar"><a class="brand" href="/"><span class="brand-mark">A</span><span>ARENA<span class="brand-light"> / PLAY</span></span></a><span class="controller-online"><i></i> CONTROLLER</span></header>
     <section id="controllerJoin" class="controller-join">
       <div class="controller-eyebrow">PLAYER ACCESS / MOBILE UNIT</div>
-      <h1>CHOOSE YOUR<br /><span>WAR MACHINE.</span></h1>
-      <p class="controller-intro">Join the host screen and take control of your tank. Your colour is assigned when you enter the room.</p>
+      <h1 id="controllerJoinTitle">CHOOSE YOUR<br /><span>WAR MACHINE.</span></h1>
+      <p class="controller-intro" id="controllerJoinIntro">Join the host screen and take control of your tank. Your colour is assigned when you enter the room.</p>
       <div class="form-field"><label for="roomInput">ROOM CODE</label><input id="roomInput" maxlength="4" autocomplete="off" placeholder="4-LETTER CODE" /></div>
       <div class="form-field"><label for="playerName">CALLSIGN</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="ENTER YOUR NAME" /></div>
+      <div id="tankChoiceGroup">
       <div class="tank-select-label"><span>SELECT TANK CLASS</span><span>01 — 04</span></div>
       <div class="tank-choices">
         <button class="tank-choice selected" data-tank="assault"><span class="tank-mini assault-mini"></span><b>ASSAULT</b><small>BALANCED / ALL-ROUND</small></button>
         <button class="tank-choice" data-tank="scout"><span class="tank-mini scout-mini"></span><b>SCOUT</b><small>FAST / LIGHT ARMOUR</small></button>
         <button class="tank-choice" data-tank="heavy"><span class="tank-mini heavy-mini"></span><b>HEAVY</b><small>SLOW / HIGH ARMOUR</small></button>
         <button class="tank-choice" data-tank="artillery"><span class="tank-mini artillery-mini"></span><b>ARTILLERY</b><small>RANGE / POWER</small></button>
+      </div>
       </div>
       <button id="joinGameBtn" class="btn btn-primary controller-join-btn"><span>JOIN THE ARENA</span><span class="btn-arrow">↗</span></button>
       <div id="joinError" class="join-error"></div>
@@ -118,36 +163,47 @@
       <div class="controller-player-color" id="playerColorBadge"></div>
       <div class="controller-eyebrow">UNIT REGISTERED / <span id="controllerRoomLabel">----</span></div>
       <h2>YOU'RE IN,<br /><span id="controllerCallsign">TANK.</span></h2>
-      <div class="assigned-tank-card"><div class="assigned-tank-visual" id="assignedTankVisual"></div><div><span>YOUR UNIT</span><strong id="assignedTankName">ASSAULT TANK</strong><small id="assignedTankStats">BALANCED / ALL-ROUND</small></div></div>
+      <div class="assigned-tank-card"><div class="assigned-tank-visual" id="assignedTankVisual"></div><div><span>YOUR UNIT</span><strong id="assignedTankName">ASSAULT TANK</strong><small id="assignedTankStats">BALANCED / ALL-ROUND</small><small id="controllerWins" class="controller-wins">0 RECORDED WINS</small></div></div>
       <div class="waiting-status"><span class="pulse-ring"></span><div><b>WAITING FOR HOST</b><small>The battle begins when the host starts the game.</small></div></div>
       <button id="leaveRoomBtn" class="text-button">LEAVE ROOM</button>
     </section>
     <section id="controllerControls" class="controller-controls hidden">
-      <div class="controller-game-header"><div><span class="controller-eyebrow">TANK ONLINE / <span id="controlRoomLabel">----</span></span><h2 id="controlCallsign">YOUR TANK</h2></div><div class="controller-health"><span>ARMOUR</span><strong id="healthValue">100%</strong><div class="health-track"><i id="healthFill"></i></div></div></div>
+      <div class="controller-game-header"><div><span class="controller-eyebrow"><span id="controllerModeTitle">TANK ONLINE</span> / <span id="controlRoomLabel">----</span></span><h2 id="controlCallsign">YOUR TANK</h2></div><div class="controller-health"><span id="controllerHealthLabel">ARMOUR</span><strong id="healthValue">100%</strong><div class="health-track"><i id="healthFill"></i></div></div></div>
       <div class="controller-color-line" id="controllerColorLine"></div>
-      <div class="control-instruction">LEFT STICK: MOVE IN ANY DIRECTION · RIGHT STICK: AIM + AUTO FIRE</div>
+      <div class="control-instruction" id="controlInstruction">LEFT STICK: MOVE IN ANY DIRECTION · RIGHT STICK: AIM + AUTO FIRE</div>
       <div class="dual-stick-deck">
         <div class="joystick-module move-module">
-          <div class="joystick-heading"><span class="joystick-index">01</span><div><b>MOVE</b><small>360° DRIVE</small></div></div>
+          <div class="joystick-heading"><span class="joystick-index">01</span><div><b id="moveStickTitle">MOVE</b><small id="moveStickSub">360° DRIVE</small></div></div>
           <div class="joystick-pad" id="moveJoystick" data-stick="move" aria-label="Movement joystick">
             <span class="stick-cross cross-horizontal"></span><span class="stick-cross cross-vertical"></span>
             <span class="stick-ring ring-inner"></span><span class="stick-ring ring-outer"></span>
             <span class="joystick-knob" id="moveKnob"><i></i></span>
           </div>
-          <div class="joystick-hint">PUSH TO DRIVE</div>
+          <div class="joystick-hint" id="moveStickHint">PUSH TO DRIVE</div>
         </div>
-        <div class="joystick-module aim-module">
-          <div class="joystick-heading"><span class="joystick-index">02</span><div><b>AIM / FIRE</b><small>360° TURRET + SHOOT</small></div></div>
+        <div id="aimModule" class="joystick-module aim-module">
+          <div class="joystick-heading"><span class="joystick-index">02</span><div><b id="aimStickTitle">AIM / FIRE</b><small id="aimStickSub">360° TURRET + SHOOT</small></div></div>
           <div class="joystick-pad aim-pad" id="aimJoystick" data-stick="aim" aria-label="Aim and fire joystick">
             <span class="stick-cross cross-horizontal"></span><span class="stick-cross cross-vertical"></span>
             <span class="stick-ring ring-inner"></span><span class="stick-ring ring-outer"></span>
             <span class="aim-reticle">⌖</span>
             <span class="joystick-knob aim-knob" id="aimKnob"><i></i></span>
           </div>
-          <div class="joystick-hint">PUSH TO AIM · AUTO FIRE</div>
+          <div class="joystick-hint" id="aimStickHint">PUSH TO AIM · AUTO FIRE</div>
+        </div>
+        <div id="cowBeamModule" class="cow-beam-module hidden">
+          <div class="joystick-heading"><span class="joystick-index">02</span><div><b>TRACTOR BEAM</b><small>HOLD TO CHARGE · RELEASE TO SNATCH</small></div></div>
+          <button id="beamHoldButton" class="beam-hold-button" type="button" aria-label="Hold to fire tractor beam">
+            <span class="beam-hold-icon">⌄</span>
+            <b>HOLD TO ABDUCT</b>
+            <small id="beamChargeReadout">RELEASE IN THE SWEET SPOT</small>
+            <span class="beam-charge-track"><i id="beamChargeFill"></i></span>
+          </button>
+          <div class="cow-controller-score" id="controllerScoreValue">0 POINTS · 0 COWS</div>
+          <div class="joystick-hint">RELEASE WHEN THE COW LIFTS INTO THE BEAM</div>
         </div>
       </div>
-      <div class="controller-bottom"><span><i class="controller-pulse"></i> CONNECTED TO HOST</span><span>KEEP BOTH THUMBS ON THE STICKS</span></div>
+      <div class="controller-bottom"><span><i class="controller-pulse"></i> CONNECTED TO HOST</span><span id="controllerBottomHint">KEEP BOTH THUMBS ON THE STICKS</span></div>
     </section>
     <div id="hostLost" class="host-lost hidden"><div class="controller-eyebrow">SIGNAL LOST</div><h2>HOST<br /><span>DISCONNECTED.</span></h2><p>The game host closed the session.</p><button class="btn btn-primary" onclick="location.href='/controller'">RETURN TO JOIN</button></div>
   </main>

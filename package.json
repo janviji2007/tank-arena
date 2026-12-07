@@ -1,8 +1,8 @@
 {
   "name": "tank-arena-multiplayer",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "A cinematic multiplayer 3D tank arena with dual-stick phone controllers.",
+  "description": "Multiplayer game ecosystem: cinematic tank combat, asteroid survival, and UFO Cow Abduction.",
   "type": "module",
   "scripts": {
     "start": "node server.js"

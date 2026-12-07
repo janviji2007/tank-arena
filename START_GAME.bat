@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 echo.
 echo  ===============================================
-echo          TANK ARENA - STARTING SERVER
+echo          ARENA ECOSYSTEM - STARTING SERVER
 echo  ===============================================
 echo.
 where node >nul 2>nul

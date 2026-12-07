@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10151f" />
+  <title>Tank Arena — Multiplayer</title>
+  <link rel="stylesheet" href="/styles.css?v=20261207-controls-camera" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "cannon-es": "/node_modules/cannon-es/dist/cannon-es.js"
+      }
+    }
+  </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/client.js?v=20261207-controls-camera"></script>
+</head>
+<body>
+  <div class="noise"></div>
+
+  <main id="hostApp" class="app hidden">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">T</span><span>TANK<span class="brand-light">ARENA</span></span></a>
+      <div class="topbar-right"><span class="live-dot"></span><span id="serverStatus">SERVER READY</span><span class="topbar-divider"></span><span class="tiny-label">LOCAL MULTIPLAYER</span></div>
+    </header>
+
+    <section id="hostLanding" class="landing layout-shell">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> MULTIPLAYER COMBAT / 3D ARENA</div>
+        <h1>THE ARENA<br /><span>IS YOURS.</span></h1>
+        <p class="hero-description">One screen. Every phone is a controller. Build a room, bring your crew, and take control of the battlefield.</p>
+        <div class="hero-actions">
+          <button id="createRoomBtn" class="btn btn-primary"><span>CREATE GAME</span><span class="btn-arrow">↗</span></button>
+          <a class="btn btn-secondary" href="/controller"><span>USE PHONE AS CONTROLLER</span><span class="btn-arrow">↗</span></a>
+        </div>
+        <div class="feature-strip">
+          <div><strong>01</strong><span>CREATE A ROOM</span></div>
+          <div><strong>02</strong><span>CONNECT PHONES</span></div>
+          <div><strong>03</strong><span>ENTER THE ARENA</span></div>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="radar radar-one"></div><div class="radar radar-two"></div>
+        <div class="hero-crosshair">+</div>
+        <div class="hero-tank-wrap">
+          <div class="hero-shadow"></div>
+          <div class="hero-track track-left"></div><div class="hero-track track-right"></div>
+          <div class="hero-tank-body"></div><div class="hero-turret"></div><div class="hero-barrel"></div>
+          <div class="hero-bolt bolt-a"></div><div class="hero-bolt bolt-b"></div>
+        </div>
+        <div class="art-label label-top">FIG. 01 / UNIT CLASS: A-07</div>
+        <div class="art-label label-bottom">TACTICAL ZONE // ACTIVE</div>
+        <div class="art-coordinates">34° 04' N<br />118° 15' W</div>
+      </div>
+    </section>
+
+    <section id="lobbyScreen" class="lobby-screen hidden layout-shell">
+      <div class="section-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> HOST CONTROL</div><h2>YOUR ROOM IS <span>READY.</span></h2></div>
+        <div class="room-code-block"><span>ROOM CODE</span><strong id="roomCode">----</strong></div>
+      </div>
+      <div class="lobby-grid">
+        <div class="join-panel panel">
+          <div class="panel-kicker">01 / CONNECT PLAYERS</div>
+          <h3>SCAN TO<br />JOIN THE FIGHT.</h3>
+          <p>Connect every phone to the same Wi-Fi. Scan the code or open the link below.</p>
+          <div class="qr-frame"><img id="qrImage" alt="QR code to join the game" /><span class="qr-corner tl"></span><span class="qr-corner tr"></span><span class="qr-corner bl"></span><span class="qr-corner br"></span></div>
+          <div class="join-link-row"><span id="joinUrl">Waiting for room…</span><button id="copyJoinUrl" class="copy-btn" aria-label="Copy join link">COPY</button></div>
+          <div class="network-note"><span class="network-icon">⌁</span><span>PHONE + LAPTOP MUST BE ON THE SAME WI-FI NETWORK</span></div>
+        </div>
+        <div class="players-panel panel">
+          <div class="panel-header"><div><div class="panel-kicker">02 / PLAYER ROSTER</div><h3>THE CREW <span id="playerCount">00</span></h3></div><span class="waiting-tag"><i></i> WAITING FOR PLAYERS</span></div>
+          <div id="playerList" class="player-list"><div class="empty-players"><div class="empty-radar">⌖</div><strong>NO TANKS DETECTED</strong><span>Players will appear here when they join.</span></div></div>
+          <div class="lobby-footer"><span>MAXIMUM 12 PLAYERS</span><button id="startGameBtn" class="btn btn-primary" disabled><span>START GAME</span><span class="btn-arrow">↗</span></button></div>
+        </div>
+      </div>
+      <button id="backToLanding" class="text-button">← BACK TO HOME</button>
+    </section>
+
+    <section id="gameScreen" class="game-screen hidden">
+      <div id="gameViewport" class="game-viewport"></div>
+      <div class="game-hud top-hud">
+        <div class="hud-brand"><span class="brand-mark small">T</span><span>ARENA / <b>LIVE COMBAT</b></span></div>
+        <div class="hud-center"><span class="live-dot"></span> BATTLE IN PROGRESS</div>
+        <div class="hud-room">ROOM <strong id="gameRoomCode">----</strong></div>
+      </div>
+      <div class="game-hud bottom-hud">
+        <div class="hud-stat"><span>OPERATIVES</span><strong id="gamePlayerCount">00</strong></div>
+        <div class="hud-instructions"><span>⌖</span> DYNAMIC TOP-DOWN VIEW <i></i> ALL PLAYERS IN FRAME · SCROLL TO ZOOM</div>
+        <button id="endGameBtn" class="btn btn-danger"><span>END SESSION</span></button>
+      </div>
+      <div id="gameToast" class="game-toast hidden"></div>
+    </section>
+  </main>
+
+  <main id="controllerApp" class="controller-app hidden">
+    <header class="controller-topbar"><a class="brand" href="/"><span class="brand-mark">T</span><span>TANK<span class="brand-light">ARENA</span></span></a><span class="controller-online"><i></i> CONTROLLER</span></header>
+    <section id="controllerJoin" class="controller-join">
+      <div class="controller-eyebrow">PLAYER ACCESS / MOBILE UNIT</div>
+      <h1>CHOOSE YOUR<br /><span>WAR MACHINE.</span></h1>
+      <p class="controller-intro">Join the host screen and take control of your tank. Your colour is assigned when you enter the room.</p>
+      <div class="form-field"><label for="roomInput">ROOM CODE</label><input id="roomInput" maxlength="4" autocomplete="off" placeholder="4-LETTER CODE" /></div>
+      <div class="form-field"><label for="playerName">CALLSIGN</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="ENTER YOUR NAME" /></div>
+      <div class="tank-select-label"><span>SELECT TANK CLASS</span><span>01 — 04</span></div>
+      <div class="tank-choices">
+        <button class="tank-choice selected" data-tank="assault"><span class="tank-mini assault-mini"></span><b>ASSAULT</b><small>BALANCED / ALL-ROUND</small></button>
+        <button class="tank-choice" data-tank="scout"><span class="tank-mini scout-mini"></span><b>SCOUT</b><small>FAST / LIGHT ARMOUR</small></button>
+        <button class="tank-choice" data-tank="heavy"><span class="tank-mini heavy-mini"></span><b>HEAVY</b><small>SLOW / HIGH ARMOUR</small></button>
+        <button class="tank-choice" data-tank="artillery"><span class="tank-mini artillery-mini"></span><b>ARTILLERY</b><small>RANGE / POWER</small></button>
+      </div>
+      <button id="joinGameBtn" class="btn btn-primary controller-join-btn"><span>JOIN THE ARENA</span><span class="btn-arrow">↗</span></button>
+      <div id="joinError" class="join-error"></div>
+      <div class="controller-footnote">NO APP REQUIRED · USE YOUR PHONE BROWSER</div>
+    </section>
+    <section id="controllerWaiting" class="controller-waiting hidden">
+      <div class="controller-player-color" id="playerColorBadge"></div>
+      <div class="controller-eyebrow">UNIT REGISTERED / <span id="controllerRoomLabel">----</span></div>
+      <h2>YOU'RE IN,<br /><span id="controllerCallsign">TANK.</span></h2>
+      <div class="assigned-tank-card"><div class="assigned-tank-visual" id="assignedTankVisual"></div><div><span>YOUR UNIT</span><strong id="assignedTankName">ASSAULT TANK</strong><small id="assignedTankStats">BALANCED / ALL-ROUND</small></div></div>
+      <div class="waiting-status"><span class="pulse-ring"></span><div><b>WAITING FOR HOST</b><small>The battle begins when the host starts the game.</small></div></div>
+      <button id="leaveRoomBtn" class="text-button">LEAVE ROOM</button>
+    </section>
+    <section id="controllerControls" class="controller-controls hidden">
+      <div class="controller-game-header"><div><span class="controller-eyebrow">TANK ONLINE / <span id="controlRoomLabel">----</span></span><h2 id="controlCallsign">YOUR TANK</h2></div><div class="controller-health"><span>ARMOUR</span><strong id="healthValue">100%</strong><div class="health-track"><i id="healthFill"></i></div></div></div>
+      <div class="controller-color-line" id="controllerColorLine"></div>
+      <div class="control-instruction">HOLD THE ARROWS TO DRIVE · HOLD FIRE TO SHOOT</div>
+      <div class="control-deck">
+        <div class="drive-controls">
+          <div class="drive-label">DRIVE</div>
+          <button class="drive-button forward-button" data-control="forward" aria-label="Forward">▲</button>
+          <div class="drive-mid"><button class="drive-button" data-control="left" aria-label="Turn left">◀</button><span class="drive-core">+</span><button class="drive-button" data-control="right" aria-label="Turn right">▶</button></div>
+          <button class="drive-button reverse-button" data-control="reverse" aria-label="Reverse">▼</button>
+        </div>
+        <div class="fire-zone"><div class="drive-label">WEAPON</div><button id="fireButton" class="fire-button"><span class="fire-icon">✹</span><b>FIRE</b><small>HOLD</small></button></div>
+      </div>
+      <div class="controller-bottom"><span><i class="controller-pulse"></i> CONNECTED TO HOST</span><span>KEEP THIS SCREEN OPEN</span></div>
+    </section>
+    <div id="hostLost" class="host-lost hidden"><div class="controller-eyebrow">SIGNAL LOST</div><h2>HOST<br /><span>DISCONNECTED.</span></h2><p>The game host closed the session.</p><button class="btn btn-primary" onclick="location.href='/controller'">RETURN TO JOIN</button></div>
+  </main>
+</body>
+</html>

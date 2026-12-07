@@ -150,11 +150,14 @@ io.on('connection', socket => {
     const player = Object.values(room.players).find(item => item.socketId === socket.id);
     if (!player || (payload?.playerId && payload.playerId !== player.id)) return;
     const input = payload?.input || {};
+    const axis = value => Math.max(-1, Math.min(1, Number(value) || 0));
     io.to(room.hostSocketId).emit('player-input', {
       playerId: player.id,
       input: {
-        forward: Math.max(-1, Math.min(1, Number(input.forward) || 0)),
-        turn: Math.max(-1, Math.min(1, Number(input.turn) || 0)),
+        moveX: axis(input.moveX),
+        moveY: axis(input.moveY),
+        aimX: axis(input.aimX),
+        aimY: axis(input.aimY),
         fire: Boolean(input.fire)
       }
     });

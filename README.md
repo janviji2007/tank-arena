@@ -1,6 +1,6 @@
 # TANK ARENA — Local Multiplayer 3D Game
 
-A browser-based, top-down 3D tank arena. The laptop runs the host screen and simulation; every player joins from a phone browser and uses that phone as a controller. No app or account is required.
+A browser-based, cinematic top-down 3D tank arena. The laptop runs the host screen and simulation; every player joins from a phone browser and uses two virtual joysticks to drive and aim/fire. No app or account is required.
 
 ## Features
 
@@ -10,12 +10,12 @@ A browser-based, top-down 3D tank arena. The laptop runs the host screen and sim
 - Every player receives a distinct tank colour, which is repeated on their phone controller.
 - Random spawn pads, 3D tanks, tank-to-tank and tank-to-obstacle collisions, gravity, projectiles, damage, and respawning.
 - A varied arena with roads, buildings, water, a bridge, rocky areas, hills, trees, and an industrial yard.
-- The laptop uses a top-down 3D camera. Scroll to zoom.
+- The laptop uses a cinematic, slightly angled top-down 3D camera with dynamic group framing, atmospheric fog, warm directional lighting, detailed terrain, and shadowing. Scroll to zoom.
 
 ## Requirements
 
 - Windows, macOS, or Linux laptop/desktop.
-- Node.js 18 or newer (Node.js 20+ recommended).
+- Node.js 20 or newer.
 - Laptop and phones connected to the same Wi-Fi network.
 - Internet access for the first dependency installation (`npm install`). After that, the game runs locally on the Wi-Fi network.
 
@@ -44,7 +44,7 @@ Keep the Command Prompt window open while playing.
 4. Each player enters a callsign, chooses a tank class, and joins. The host screen shows the roster and each player's colour.
 5. Select **Start Game** on the laptop.
 6. Keep the laptop browser on the game screen. Each phone changes to its matching colour controller.
-7. Hold the arrows to drive and turn. Hold **Fire** to shoot. Drive controls use the tank's assigned colour.
+7. Use the **left joystick** to drive freely in any direction. Use the **right joystick** to aim the turret and automatically fire while it is pushed. Both joysticks can be used at the same time.
 
 The laptop's home screen is the **Show Game / Host** mode. A phone can use the QR code, or open the same server address with `/controller` at the end to choose **Phone Controller** mode manually.
 
@@ -134,7 +134,10 @@ If Git is not recognised, install Git for Windows from <https://git-scm.com/down
 
 ## Updated controls and camera
 
-- Phone buttons send input as soon as they are pressed or released, plus a 20-times-per-second heartbeat.
+- Phone joysticks send input immediately as they move, plus a 25-times-per-second heartbeat.
 - A dropped phone connection makes its tank stop instead of continuing to drive.
-- Tank movement responds faster and remains subject to the 3D physics collisions.
+- Phone controllers now use two simultaneous 360-degree joysticks: left for movement, right for turret aim and automatic firing.
+- Tank movement speeds are significantly higher, with smoother directional steering.
+- Tank models include detailed running gear, individual tread shoes, road wheels, armour plates, lights, vents, turret hatches, gun mantlets, and antennae.
+- The arena includes more cinematic lighting, a painted sky dome, procedural ground texture, richer fog, enhanced shadows, and extra world details.
 - The camera follows the centre of the active player group and automatically zooms out to keep the outermost tanks visible. Use the mouse wheel to adjust zoom manually.

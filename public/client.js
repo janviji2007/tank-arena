@@ -8,10 +8,10 @@ const params = new URLSearchParams(location.search);
 const isController = location.pathname.startsWith('/controller') || params.get('mode') === 'controller';
 
 const TANKS = {
-  assault: { title: 'ASSAULT TANK', short: 'ASSAULT', stats: 'BALANCED / ALL-ROUND', speed: 10, turn: 1.8, mass: 7, armor: 100, damage: 25, reload: 0.48, scale: 1 },
-  scout: { title: 'SCOUT TANK', short: 'SCOUT', stats: 'FAST / LIGHT ARMOUR', speed: 14, turn: 2.45, mass: 4, armor: 75, damage: 18, reload: 0.34, scale: 0.82 },
-  heavy: { title: 'HEAVY TANK', short: 'HEAVY', stats: 'SLOW / HIGH ARMOUR', speed: 7, turn: 1.25, mass: 12, armor: 150, damage: 35, reload: 0.72, scale: 1.16 },
-  artillery: { title: 'ARTILLERY TANK', short: 'ARTILLERY', stats: 'RANGE / POWER', speed: 8.2, turn: 1.45, mass: 7, armor: 90, damage: 42, reload: 0.9, scale: 1.05 }
+  assault: { title: 'ASSAULT TANK', short: 'ASSAULT', stats: 'BALANCED / ALL-ROUND', speed: 16, mass: 7, armor: 100, damage: 25, reload: 0.48, scale: 1 },
+  scout: { title: 'SCOUT TANK', short: 'SCOUT', stats: 'FAST / LIGHT ARMOUR', speed: 21, mass: 4, armor: 75, damage: 18, reload: 0.34, scale: 0.82 },
+  heavy: { title: 'HEAVY TANK', short: 'HEAVY', stats: 'SLOW / HIGH ARMOUR', speed: 11.5, mass: 12, armor: 150, damage: 35, reload: 0.72, scale: 1.16 },
+  artillery: { title: 'ARTILLERY TANK', short: 'ARTILLERY', stats: 'RANGE / POWER', speed: 13.2, mass: 7, armor: 90, damage: 42, reload: 0.9, scale: 1.05 }
 };
 
 if (isController) initController();
@@ -144,7 +144,7 @@ function initController() {
   roomInput.value = (params.get('room') || '').toUpperCase();
   let selectedTank = 'assault';
   let assignedPlayer = null;
-  let input = { forward: 0, turn: 0, fire: false };
+  let input = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false };
   let sendLoop = null;
 
   $$('.tank-choice').forEach(button => {
@@ -216,91 +216,113 @@ function initController() {
     $('#healthValue').textContent = '100%';
     document.documentElement.style.setProperty('--player-color', assignedPlayer.color);
     wireControls();
-    // Send immediately, then keep a heartbeat so the host never relies on a single touch event.
     const sendInput = () => {
       if (socket.connected && assignedPlayer) {
         socket.emit('player-input', { playerId: assignedPlayer.id, input: { ...input } });
       }
     };
     sendInput();
-    sendLoop = setInterval(sendInput, 50);
+    sendLoop = setInterval(sendInput, 40);
   }
 
   function wireControls() {
-    const held = { forward: false, reverse: false, left: false, right: false };
-    const update = () => {
-      input.forward = Number(held.forward) - Number(held.reverse);
-      input.turn = Number(held.right) - Number(held.left);
-      // Send on every press/release as well as the heartbeat below.
+    const sticks = [
+      { id: 'moveJoystick', knobId: 'moveKnob', xKey: 'moveX', yKey: 'moveY', kind: 'move' },
+      { id: 'aimJoystick', knobId: 'aimKnob', xKey: 'aimX', yKey: 'aimY', kind: 'aim' }
+    ];
+    const activePointers = new Map();
+
+    const sendNow = () => {
+      input.fire = Math.hypot(input.aimX, input.aimY) > 0.2;
       if (socket.connected && assignedPlayer) {
         socket.emit('player-input', { playerId: assignedPlayer.id, input: { ...input } });
       }
     };
 
-    $$('[data-control]').forEach(button => {
-      const key = button.dataset.control;
-      const down = event => {
-        event.preventDefault();
-        held[key] = true;
-        button.classList.add('pressed');
-        if (event.pointerId !== undefined) {
-          try { button.setPointerCapture(event.pointerId); } catch {}
+    const resetStick = (stick) => {
+      input[stick.xKey] = 0;
+      input[stick.yKey] = 0;
+      const pad = $('#' + stick.id);
+      const knob = $('#' + stick.knobId);
+      if (pad) pad.classList.remove('active');
+      if (knob) knob.style.transform = 'translate3d(0,0,0)';
+      activePointers.delete(stick.kind);
+      sendNow();
+    };
+
+    sticks.forEach(stick => {
+      const pad = $('#' + stick.id);
+      const knob = $('#' + stick.knobId);
+      if (!pad || !knob) return;
+
+      const updateStick = event => {
+        const rect = pad.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxRadius = Math.min(rect.width, rect.height) * 0.34;
+        let dx = event.clientX - centerX;
+        let dy = event.clientY - centerY;
+        const distance = Math.hypot(dx, dy);
+        if (distance > maxRadius) {
+          const factor = maxRadius / distance;
+          dx *= factor;
+          dy *= factor;
         }
-        update();
+        const x = dx / maxRadius;
+        const y = dy / maxRadius;
+        input[stick.xKey] = Math.abs(x) < 0.055 ? 0 : x;
+        input[stick.yKey] = Math.abs(y) < 0.055 ? 0 : y;
+        knob.style.transform = `translate3d(${dx}px,${dy}px,0)`;
+        pad.classList.toggle('active', Math.hypot(x, y) > 0.12);
+        sendNow();
       };
-      const up = event => {
+
+      pad.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        if (activePointers.has(stick.kind)) return;
+        activePointers.set(stick.kind, event.pointerId);
+        try { pad.setPointerCapture(event.pointerId); } catch {}
+        updateStick(event);
+      }, { passive: false });
+
+      pad.addEventListener('pointermove', event => {
+        if (activePointers.get(stick.kind) !== event.pointerId) return;
+        event.preventDefault();
+        updateStick(event);
+      }, { passive: false });
+
+      const release = event => {
+        if (event && activePointers.get(stick.kind) !== event.pointerId) return;
         if (event) event.preventDefault();
-        if (!held[key]) return;
-        held[key] = false;
-        button.classList.remove('pressed');
-        update();
+        resetStick(stick);
       };
-      button.addEventListener('pointerdown', down, { passive: false });
-      button.addEventListener('pointerup', up, { passive: false });
-      button.addEventListener('pointercancel', up, { passive: false });
-      button.addEventListener('lostpointercapture', up);
-      button.addEventListener('contextmenu', event => event.preventDefault());
-      window.addEventListener('blur', up);
+      pad.addEventListener('pointerup', release, { passive: false });
+      pad.addEventListener('pointercancel', release, { passive: false });
+      pad.addEventListener('lostpointercapture', event => {
+        if (activePointers.get(stick.kind) === event.pointerId) release(event);
+      });
+      pad.addEventListener('contextmenu', event => event.preventDefault());
     });
 
-    const fire = $('#fireButton');
-    const fireDown = event => {
-      event.preventDefault();
-      input.fire = true;
-      fire.classList.add('pressed');
-      if (event.pointerId !== undefined) {
-        try { fire.setPointerCapture(event.pointerId); } catch {}
-      }
-      if (socket.connected && assignedPlayer) socket.emit('player-input', { playerId: assignedPlayer.id, input: { ...input } });
-    };
-    const fireUp = event => {
-      if (event) event.preventDefault();
-      if (!input.fire) return;
+    const releaseAll = () => {
+      sticks.forEach(stick => {
+        input[stick.xKey] = 0;
+        input[stick.yKey] = 0;
+        $('#' + stick.id)?.classList.remove('active');
+        const knob = $('#' + stick.knobId);
+        if (knob) knob.style.transform = 'translate3d(0,0,0)';
+      });
+      activePointers.clear();
       input.fire = false;
-      fire.classList.remove('pressed');
-      if (socket.connected && assignedPlayer) socket.emit('player-input', { playerId: assignedPlayer.id, input: { ...input } });
+      sendNow();
     };
-    fire.addEventListener('pointerdown', fireDown, { passive: false });
-    fire.addEventListener('pointerup', fireUp, { passive: false });
-    fire.addEventListener('pointercancel', fireUp, { passive: false });
-    fire.addEventListener('lostpointercapture', fireUp);
-    fire.addEventListener('contextmenu', event => event.preventDefault());
-    window.addEventListener('blur', fireUp);
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        Object.keys(held).forEach(key => { held[key] = false; });
-        input = { forward: 0, turn: 0, fire: false };
-        $$('[data-control]').forEach(button => button.classList.remove('pressed'));
-        fire.classList.remove('pressed');
-        if (socket.connected && assignedPlayer) socket.emit('player-input', { playerId: assignedPlayer.id, input: { ...input } });
-      }
-    });
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   }
 
   function stopSending() {
     if (socket.connected && assignedPlayer) {
-      socket.emit('player-input', { playerId: assignedPlayer.id, input: { forward: 0, turn: 0, fire: false } });
+      socket.emit('player-input', { playerId: assignedPlayer.id, input: { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false } });
     }
     if (sendLoop) clearInterval(sendLoop);
     sendLoop = null;
@@ -333,22 +355,23 @@ class TankArena {
     this.world.defaultContactMaterial.friction = 0.45;
     this.world.defaultContactMaterial.restitution = 0.08;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#8eaa8a');
-    this.scene.fog = new THREE.Fog('#8eaa8a', 235, 430);
+    this.scene.background = new THREE.Color('#aab9aa');
+    this.scene.fog = new THREE.FogExp2('#aab9aa', 0.0028);
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 420);
     this.camera.up.set(0, 0, -1);
-    this.camera.position.set(0, 150, 0.01);
+    this.camera.position.set(0, 150, 34);
     this.camera.lookAt(0, 0, 0);
     this.cameraTarget = new THREE.Vector3(0, 0, 0);
     this.cameraZoom = 1;
     this.cameraFitHeight = 150;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.22;
+    this.renderer.sortObjects = true;
     this.container.append(this.renderer.domElement);
     this.buildLighting();
     this.buildWorld();
@@ -363,19 +386,67 @@ class TankArena {
   }
 
   buildLighting() {
-    this.scene.add(new THREE.HemisphereLight('#eff7e6', '#354239', 2.05));
-    const sun = new THREE.DirectionalLight('#fff0cd', 2.5);
-    sun.position.set(-35, 65, 25);
+    this.scene.add(new THREE.HemisphereLight('#e8f3e7', '#27372f', 1.55));
+    this.scene.add(new THREE.AmbientLight('#aebcaf', 0.42));
+    const sun = new THREE.DirectionalLight('#ffe0b0', 3.15);
+    sun.position.set(-42, 78, 34);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
-    sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
-    sun.shadow.bias = -0.00025;
+    sun.shadow.mapSize.set(3072, 3072);
+    sun.shadow.camera.left = -82; sun.shadow.camera.right = 82;
+    sun.shadow.camera.top = 82; sun.shadow.camera.bottom = -82;
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 190;
+    sun.shadow.bias = -0.00012;
+    sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 4;
     this.scene.add(sun);
+    this.sunLight = sun;
+
+    const warmRim = new THREE.DirectionalLight('#b5d5e2', 0.8);
+    warmRim.position.set(55, 32, -46);
+    this.scene.add(warmRim);
+
+    // A painted atmospheric dome gives the arena a horizon instead of a flat background.
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 4; skyCanvas.height = 256;
+    const ctx = skyCanvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+    gradient.addColorStop(0, '#465c67');
+    gradient.addColorStop(0.48, '#879d9c');
+    gradient.addColorStop(0.78, '#c2c9ad');
+    gradient.addColorStop(1, '#d9d1b3');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 4, 256);
+    const skyTexture = new THREE.CanvasTexture(skyCanvas);
+    skyTexture.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(330, 32, 20), new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
+    this.scene.add(sky);
+  }
+
+  makeGroundTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#879875'; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 5200; i++) {
+      const x = Math.random() * 512, y = Math.random() * 512;
+      const r = 0.4 + Math.random() * 2.2;
+      ctx.fillStyle = Math.random() > 0.52 ? 'rgba(45,59,43,0.10)' : 'rgba(220,205,153,0.13)';
+      ctx.beginPath(); ctx.ellipse(x, y, r * 1.8, r, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.strokeStyle = 'rgba(62,75,52,0.12)'; ctx.lineWidth = 1 + Math.random() * 2;
+      ctx.beginPath(); ctx.moveTo(Math.random() * 512, Math.random() * 512);
+      ctx.lineTo(Math.random() * 512, Math.random() * 512); ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(10, 10);
+    texture.anisotropy = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
+    return texture;
   }
 
   buildWorld() {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: '#829b70', roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: this.makeGroundTexture(), color: '#e0e1c9', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
@@ -412,6 +483,10 @@ class TankArena {
     this.addHill(-44, 12, 9, 4.5);
     this.addHill(45, -9, 8, 4);
     this.addIndustrialYard(-4, 39);
+    this.addWatchTower(43, 20);
+    this.addBunker(-43, -4);
+    this.addDebrisField(5, -42, 14);
+    this.addSandbagLine(-10, 20, 9, Math.PI / 2);
     this.addTreeCluster(-15, 18, 9);
     this.addTreeCluster(15, -18, 10);
     this.addTreeCluster(34, 15, 7);
@@ -489,14 +564,74 @@ class TankArena {
 
   addBuilding(x, z, width, depth, height, wallColor, roofColor) {
     this.addBoxObstacle(x, z, width, height, depth, wallColor);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(width + .5, .65, depth + .5), new THREE.MeshStandardMaterial({ color: roofColor, roughness: .9 }));
-    roof.position.set(x, height + .25, z); roof.castShadow = true; this.scene.add(roof);
-    const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * .35, .9, depth * .3), new THREE.MeshStandardMaterial({ color: '#59655d' }));
+    const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: .82, metalness: .08 });
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(width + .7, .65, depth + .7), roofMat);
+    roof.position.set(x, height + .25, z); roof.castShadow = true; roof.receiveShadow = true; this.scene.add(roof);
+    const rooftop = new THREE.Mesh(new THREE.BoxGeometry(width * .34, .9, depth * .3), new THREE.MeshStandardMaterial({ color: '#59655d', roughness: .75, metalness: .22 }));
     rooftop.position.set(x + width * .12, height + .9, z - depth * .1); rooftop.castShadow = true; this.scene.add(rooftop);
-    // A low access wall makes the building footprint readable from above.
+    // Rooftop HVAC, parapets and vents add readable architectural scale from the camera.
     for (let i = -1; i <= 1; i += 2) {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.2, .2, .35), new THREE.MeshStandardMaterial({ color: '#3d4b48', metalness: .3 }));
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.2, .2, .35), new THREE.MeshStandardMaterial({ color: '#3d4b48', metalness: .3, roughness: .6 }));
       vent.position.set(x + i * width * .27, height + .62, z + depth * .24); this.scene.add(vent);
+      const window = new THREE.Mesh(new THREE.BoxGeometry(width * .22, .52, .08), new THREE.MeshStandardMaterial({ color: '#344e52', roughness: .25, metalness: .45, emissive: '#182a2c', emissiveIntensity: .3 }));
+      window.position.set(x + i * width * .22, height * .55, z + depth / 2 + .045); this.scene.add(window);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(width * .22, .24, .25), roofMat);
+      parapet.position.set(x + i * width * .27, height + .64, z - depth * .38); this.scene.add(parapet);
+    }
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(.035, .05, 1.4, 6), new THREE.MeshStandardMaterial({ color: '#394744', metalness: .55, roughness: .35 }));
+    antenna.position.set(x - width * .32, height + 1.35, z - depth * .28); antenna.castShadow = true; this.scene.add(antenna);
+    const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshStandardMaterial({ color: '#d16b48', emissive: '#7a291a', emissiveIntensity: .4 }));
+    antennaTip.position.set(x - width * .32, height + 2.08, z - depth * .28); this.scene.add(antennaTip);
+  }
+
+  addWatchTower(x, z) {
+    const metal = new THREE.MeshStandardMaterial({ color: '#4c5a53', metalness: .52, roughness: .52 });
+    const wood = new THREE.MeshStandardMaterial({ color: '#79694c', roughness: .9 });
+    for (const dx of [-1.6, 1.6]) for (const dz of [-1.6, 1.6]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(.22, 6.2, .22), metal);
+      leg.position.set(x + dx, 3.1, z + dz); leg.rotation.z = dx * dz > 0 ? .06 : -.06; leg.castShadow = true; this.scene.add(leg);
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, .38, 4.4), wood);
+    deck.position.set(x, 5.4, z); deck.castShadow = true; deck.receiveShadow = true; this.scene.add(deck);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.5, 2.8), new THREE.MeshStandardMaterial({ color: '#717b70', roughness: .82 }));
+    cabin.position.set(x, 6.3, z); cabin.castShadow = true; this.scene.add(cabin);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, .85, 4), new THREE.MeshStandardMaterial({ color: '#414e49', roughness: .75 }));
+    roof.position.set(x, 7.48, z); roof.rotation.y = Math.PI / 4; roof.castShadow = true; this.scene.add(roof);
+    const platformLight = new THREE.PointLight('#f5c77d', 1.1, 13); platformLight.position.set(x, 5.9, z); this.scene.add(platformLight);
+    const body = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(1.95, 3.1, 1.95)) });
+    body.position.set(x, 3.1, z); this.world.addBody(body);
+  }
+
+  addBunker(x, z) {
+    this.addBoxObstacle(x, z, 10, 2.7, 7, '#606d63');
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(10.7, .42, 7.7), new THREE.MeshStandardMaterial({ color: '#424f48', roughness: .92 }));
+    roof.position.set(x, 2.8, z); roof.castShadow = true; this.scene.add(roof);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(4.4, .32, .12), new THREE.MeshStandardMaterial({ color: '#152322', metalness: .35, roughness: .28, emissive: '#101b19' }));
+    slit.position.set(x, 1.9, z + 3.58); this.scene.add(slit);
+    for (let side = -1; side <= 1; side += 2) {
+      const sandbag = new THREE.Mesh(new THREE.BoxGeometry(1.5, .52, .72), new THREE.MeshStandardMaterial({ color: '#a59c7a', roughness: 1 }));
+      sandbag.position.set(x + side * 3.3, .3, z + 4.7); sandbag.rotation.y = side * -.12; sandbag.castShadow = true; this.scene.add(sandbag);
+    }
+  }
+
+  addDebrisField(x, z, count) {
+    const materials = ['#6c6e61', '#8a816c', '#4d5e59'].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+    for (let i = 0; i < count; i++) {
+      const w = .35 + Math.random() * 1.2, h = .15 + Math.random() * .38, d = .3 + Math.random() * 1.1;
+      const piece = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials[i % materials.length]);
+      piece.position.set(x + (Math.random() - .5) * 17, h / 2, z + (Math.random() - .5) * 12);
+      piece.rotation.y = Math.random() * Math.PI; piece.rotation.z = (Math.random() - .5) * .3; piece.castShadow = true; this.scene.add(piece);
+    }
+  }
+
+  addSandbagLine(x, z, count, angle = 0) {
+    const material = new THREE.MeshStandardMaterial({ color: '#b0a17b', roughness: 1 });
+    for (let i = 0; i < count; i++) {
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(.58, 10, 7), material);
+      bag.scale.set(1.25, .62, .78);
+      const offset = i - (count - 1) / 2;
+      bag.position.set(x + Math.cos(angle) * offset * 1.02, .34, z + Math.sin(angle) * offset * 1.02);
+      bag.castShadow = true; bag.receiveShadow = true; this.scene.add(bag);
     }
   }
 
@@ -618,37 +753,120 @@ class TankArena {
   makeTankMesh(player) {
     const group = new THREE.Group();
     const color = new THREE.Color(player.color);
-    const main = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: .16 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#26332c', roughness: .85, metalness: .12 });
-    const edge = new THREE.MeshStandardMaterial({ color: '#aab59a', roughness: .55, metalness: .35 });
-    const glass = new THREE.MeshStandardMaterial({ color: '#1f4447', roughness: .25, metalness: .45 });
+    const main = new THREE.MeshStandardMaterial({ color, roughness: .52, metalness: .24 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#202a29', roughness: .9, metalness: .12 });
+    const edge = new THREE.MeshStandardMaterial({ color: '#9da995', roughness: .48, metalness: .48 });
+    const glass = new THREE.MeshStandardMaterial({ color: '#193d48', roughness: .18, metalness: .6, emissive: '#0a2025', emissiveIntensity: .2 });
+    const rubber = new THREE.MeshStandardMaterial({ color: '#151b1b', roughness: .98 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: '#f4dba2', emissive: '#f8b85e', emissiveIntensity: 1.25, roughness: .28 });
     const scale = (TANKS[player.tankType] || TANKS.assault).scale;
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.85, .72, 2.55), main);
-    hull.position.y = .02; hull.castShadow = true; hull.receiveShadow = true; group.add(hull);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.9, .7, 2.62), main);
+    hull.position.y = .04; hull.castShadow = true; hull.receiveShadow = true; group.add(hull);
+
+    // Lower hull lip and sloped front glacis.
+    const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(1.72, .22, 2.48), dark);
+    lowerHull.position.set(0, -.32, 0); lowerHull.castShadow = true; group.add(lowerHull);
+    // Instanced running-gear parts keep the richer model light enough for 12 tanks.
+    const treadGeometry = new THREE.BoxGeometry(.13, .09, .145);
+    const treadTop = new THREE.InstancedMesh(treadGeometry, edge, 32);
+    const treadBottom = new THREE.InstancedMesh(treadGeometry, dark, 32);
+    const wheelGeometry = new THREE.CylinderGeometry(.235, .235, .16, 16);
+    const wheelInstances = new THREE.InstancedMesh(wheelGeometry, edge, 10);
+    const hubGeometry = new THREE.CylinderGeometry(.095, .095, .18, 12);
+    const hubInstances = new THREE.InstancedMesh(hubGeometry, dark, 10);
+    const instanceTransform = new THREE.Object3D();
+    treadTop.castShadow = treadBottom.castShadow = wheelInstances.castShadow = hubInstances.castShadow = true;
+    treadTop.receiveShadow = treadBottom.receiveShadow = wheelInstances.receiveShadow = hubInstances.receiveShadow = true;
+    const glacis = new THREE.Mesh(new THREE.BoxGeometry(1.52, .18, .62), main);
+    glacis.position.set(0, .32, 1.12); glacis.rotation.x = -.24; glacis.castShadow = true; group.add(glacis);
     for (const side of [-1, 1]) {
-      const track = new THREE.Mesh(new THREE.BoxGeometry(.48, .68, 2.82), dark);
-      track.position.set(side * 1.05, -.04, 0); track.castShadow = true; group.add(track);
-      for (let i = -1; i <= 1; i++) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .12, 12), edge);
-        wheel.rotation.z = Math.PI / 2; wheel.position.set(side * 1.3, -.13, i * .72); group.add(wheel);
+      const track = new THREE.Mesh(new THREE.BoxGeometry(.5, .72, 2.94), rubber);
+      track.position.set(side * 1.08, -.04, 0); track.castShadow = true; track.receiveShadow = true; group.add(track);
+      const trackOuter = new THREE.Mesh(new THREE.BoxGeometry(.08, .48, 2.72), dark);
+      trackOuter.position.set(side * 1.35, -.03, 0); trackOuter.castShadow = true; group.add(trackOuter);
+      // Individual tread shoes and road wheels make the running gear read as a real vehicle.
+      const sideIndex = side === -1 ? 0 : 1;
+      for (let i = 0; i < 16; i++) {
+        const z = -1.32 + i * .176;
+        instanceTransform.position.set(side * 1.365, .31, z);
+        instanceTransform.rotation.set(0, 0, 0);
+        instanceTransform.updateMatrix();
+        treadTop.setMatrixAt(sideIndex * 16 + i, instanceTransform.matrix);
+        instanceTransform.position.set(side * 1.365, -.38, z);
+        instanceTransform.updateMatrix();
+        treadBottom.setMatrixAt(sideIndex * 16 + i, instanceTransform.matrix);
       }
+      for (let i = -2; i <= 2; i++) {
+        const index = sideIndex * 5 + i + 2;
+        instanceTransform.position.set(side * 1.34, -.12, i * .49);
+        instanceTransform.rotation.set(0, 0, Math.PI / 2);
+        instanceTransform.updateMatrix();
+        wheelInstances.setMatrixAt(index, instanceTransform.matrix);
+        hubInstances.setMatrixAt(index, instanceTransform.matrix);
+      }
+      const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(.12, .25, 1.72), main);
+      sideSkirt.position.set(side * 1.34, .23, -.04); sideSkirt.castShadow = true; group.add(sideSkirt);
+      for (let i = -1; i <= 1; i++) {
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), edge);
+        bolt.position.set(side * 1.42, .24, i * .56); group.add(bolt);
+      }
+      const headlight = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .12, 12), lightMat);
+      headlight.rotation.x = Math.PI / 2; headlight.position.set(side * .66, .18, 1.34); group.add(headlight);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(.16, .13, .08), new THREE.MeshStandardMaterial({ color: '#a83d32', emissive: '#4b100d', emissiveIntensity: .55 }));
+      tail.position.set(side * .72, .12, -1.34); group.add(tail);
+      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, .42, 10), dark);
+      exhaust.position.set(side * .62, .47, -1.03); exhaust.rotation.x = .16; exhaust.castShadow = true; group.add(exhaust);
     }
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(1.05, .28, 1.14), dark);
-    upper.position.set(0, .46, -.05); group.add(upper);
+    treadTop.instanceMatrix.needsUpdate = true;
+    treadBottom.instanceMatrix.needsUpdate = true;
+    wheelInstances.instanceMatrix.needsUpdate = true;
+    hubInstances.instanceMatrix.needsUpdate = true;
+    group.add(treadTop, treadBottom, wheelInstances, hubInstances);
+
+    const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(1.05, .16, .68), dark);
+    engineDeck.position.set(0, .43, -.82); engineDeck.castShadow = true; group.add(engineDeck);
+    for (let i = -3; i <= 3; i++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(.09, .035, .48), edge);
+      vent.position.set(i * .13, .53, -.82); vent.rotation.z = -.12; group.add(vent);
+    }
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(1.22, .25, 1.22), dark);
+    upper.position.set(0, .43, -.03); group.add(upper);
+
     const turret = new THREE.Group();
-    const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(.72, .82, .48, 10), main);
-    turretBase.position.y = .61; turretBase.castShadow = true; turret.add(turretBase);
-    const hatch = new THREE.Mesh(new THREE.CylinderGeometry(.24, .28, .12, 10), edge);
-    hatch.position.set(-.18, .9, -.12); turret.add(hatch);
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(.25, .23, player.tankType === 'artillery' ? 2.05 : 1.55), dark);
-    barrel.position.set(0, .68, 1.03); barrel.castShadow = true; turret.add(barrel);
-    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(.18, .2, .15, 10), edge);
-    muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, .68, player.tankType === 'artillery' ? 2.08 : 1.83); turret.add(muzzle);
-    const sight = new THREE.Mesh(new THREE.BoxGeometry(.22, .17, .28), glass);
-    sight.position.set(.31, .81, -.12); turret.add(sight);
+    const turretRing = new THREE.Mesh(new THREE.CylinderGeometry(.82, .88, .16, 20), edge);
+    turretRing.position.y = .59; turretRing.castShadow = true; turret.add(turretRing);
+    const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(.76, .84, .52, 12), main);
+    turretBase.position.y = .78; turretBase.castShadow = true; turretBase.receiveShadow = true; turret.add(turretBase);
+    const turretRoof = new THREE.Mesh(new THREE.BoxGeometry(1.18, .22, 1.18), main);
+    turretRoof.position.set(0, 1.05, -.05); turretRoof.rotation.y = Math.PI / 4; turretRoof.castShadow = true; turret.add(turretRoof);
+    const mantle = new THREE.Mesh(new THREE.BoxGeometry(.54, .4, .38), dark);
+    mantle.position.set(0, .78, .72); mantle.castShadow = true; turret.add(mantle);
+    const barrelLength = player.tankType === 'artillery' ? 2.35 : player.tankType === 'heavy' ? 1.95 : 1.75;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.14, .19, barrelLength, 14), edge);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, .8, .72 + barrelLength / 2); barrel.castShadow = true; turret.add(barrel);
+    const barrelBand = new THREE.Mesh(new THREE.CylinderGeometry(.205, .205, .16, 14), dark);
+    barrelBand.rotation.x = Math.PI / 2; barrelBand.position.set(0, .8, .99); turret.add(barrelBand);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(.17, .19, .17, 14), dark);
+    muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, .8, .72 + barrelLength); turret.add(muzzle);
+    const muzzleInner = new THREE.Mesh(new THREE.CylinderGeometry(.105, .105, .176, 12), rubber);
+    muzzleInner.rotation.x = Math.PI / 2; muzzleInner.position.set(0, .8, .73 + barrelLength); turret.add(muzzleInner);
+    const hatchRing = new THREE.Mesh(new THREE.TorusGeometry(.29, .055, 8, 18), edge);
+    hatchRing.rotation.x = Math.PI / 2; hatchRing.position.set(-.24, 1.18, -.19); turret.add(hatchRing);
+    const hatch = new THREE.Mesh(new THREE.CylinderGeometry(.23, .25, .13, 14), dark);
+    hatch.position.set(-.24, 1.16, -.19); turret.add(hatch);
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(.27, .18, .31), glass);
+    sight.position.set(.38, 1.15, -.22); turret.add(sight);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(.018, .028, .95, 6), edge);
+    antenna.position.set(.57, 1.48, -.42); antenna.rotation.z = -.08; turret.add(antenna);
+    const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), lightMat);
+    antennaTip.position.set(.53, 1.96, -.42); turret.add(antennaTip);
+    for (const side of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(.24, .32, .58), main);
+      cheek.position.set(side * .64, .73, .15); cheek.rotation.y = side * -.13; cheek.castShadow = true; turret.add(cheek);
+    }
     group.add(turret);
     const badge = this.makeNameSprite(player.name, player.color);
-    badge.position.set(0, 2.15, 0); badge.scale.set(4.2, .75, 1); group.add(badge);
+    badge.position.set(0, 2.45, 0); badge.scale.set(4.2, .75, 1); group.add(badge);
     group.scale.setScalar(scale);
     this.scene.add(group);
     return { group, mainMaterial: main, turret };
@@ -682,11 +900,12 @@ class TankArena {
     const visual = this.makeTankMesh(player);
     const tank = {
       id: player.id, name: player.name, color: player.color, tankType: player.tankType,
-      spec, body, group: visual.group, mainMaterial: visual.mainMaterial,
-      input: { forward: 0, turn: 0, fire: false }, yaw: Math.random() * Math.PI * 2,
+      spec, body, group: visual.group, mainMaterial: visual.mainMaterial, turret: visual.turret,
+      input: { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false }, yaw: Math.random() * Math.PI * 2, aimYaw: 0,
       cooldown: Math.random() * .3, health: spec.armor, maxHealth: spec.armor,
       alive: true, fireWasDown: false, hitFlash: 0
     };
+    tank.aimYaw = tank.yaw;
     body.quaternion.setFromEuler(0, tank.yaw, 0);
     this.tanks.set(player.id, tank);
     this.playerCount = this.tanks.size;
@@ -711,25 +930,31 @@ class TankArena {
   setInput(id, input) {
     const tank = this.tanks.get(id);
     if (!tank) return;
+    const clampAxis = value => THREE.MathUtils.clamp(Number(value) || 0, -1, 1);
     tank.input = {
-      forward: THREE.MathUtils.clamp(Number(input?.forward) || 0, -1, 1),
-      turn: THREE.MathUtils.clamp(Number(input?.turn) || 0, -1, 1),
+      moveX: clampAxis(input?.moveX),
+      moveY: clampAxis(input?.moveY),
+      aimX: clampAxis(input?.aimX),
+      aimY: clampAxis(input?.aimY),
       fire: Boolean(input?.fire)
     };
+    if (Math.hypot(tank.input.aimX, tank.input.aimY) > .12) {
+      tank.aimYaw = Math.atan2(tank.input.aimX, tank.input.aimY);
+    }
     tank.lastInputAt = performance.now();
   }
 
   fire(tank) {
-    const direction = new CANNON.Vec3(Math.sin(tank.yaw), 0, Math.cos(tank.yaw));
+    const direction = new CANNON.Vec3(Math.sin(tank.aimYaw), 0, Math.cos(tank.aimYaw));
     const scale = tank.spec.scale;
     const start = new CANNON.Vec3(
-      tank.body.position.x + direction.x * (1.95 * scale),
+      tank.body.position.x + direction.x * (2.38 * scale),
       tank.body.position.y + .48,
-      tank.body.position.z + direction.z * (1.95 * scale)
+      tank.body.position.z + direction.z * (2.38 * scale)
     );
     const body = new CANNON.Body({ mass: .45, shape: new CANNON.Sphere(.24), linearDamping: 0, material: new CANNON.Material({ friction: 0, restitution: .2 }) });
     body.position.copy(start);
-    body.velocity.set(direction.x * 31 + tank.body.velocity.x, 1.4, direction.z * 31 + tank.body.velocity.z);
+    body.velocity.set(direction.x * 42 + tank.body.velocity.x, 1.8, direction.z * 42 + tank.body.velocity.z);
     body.userData = { bullet: true, ownerId: tank.id, damage: tank.spec.damage };
     body.allowSleep = false;
     this.world.addBody(body);
@@ -773,18 +998,22 @@ class TankArena {
       if (!tank.alive) continue;
       // If a phone loses its connection while a button is held, release the tank safely.
       if (tank.lastInputAt && performance.now() - tank.lastInputAt > 350) {
-        tank.input = { forward: 0, turn: 0, fire: false };
+        tank.input = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false };
       }
       tank.cooldown -= dt;
-      tank.yaw += tank.input.turn * tank.spec.turn * dt;
+      const moveMagnitude = Math.min(1, Math.hypot(tank.input.moveX, tank.input.moveY));
+      const moveActive = moveMagnitude > .08;
+      if (moveActive) {
+        const desiredYaw = Math.atan2(tank.input.moveX, tank.input.moveY);
+        let yawDelta = desiredYaw - tank.yaw;
+        yawDelta = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta));
+        tank.yaw += yawDelta * (1 - Math.exp(-13 * dt));
+      }
       tank.body.quaternion.setFromEuler(0, tank.yaw, 0);
       tank.body.aabbNeedsUpdate = true;
-      const forwardX = Math.sin(tank.yaw);
-      const forwardZ = Math.cos(tank.yaw);
-      const targetSpeed = tank.input.forward * tank.spec.speed;
-      const targetX = forwardX * targetSpeed;
-      const targetZ = forwardZ * targetSpeed;
-      const response = Math.min(1, (tank.input.forward ? 18 : 14) * dt);
+      const targetX = tank.input.moveX * tank.spec.speed;
+      const targetZ = tank.input.moveY * tank.spec.speed;
+      const response = Math.min(1, (moveActive ? 13.5 : 8.5) * dt);
       tank.body.velocity.x += (targetX - tank.body.velocity.x) * response;
       tank.body.velocity.z += (targetZ - tank.body.velocity.z) * response;
       tank.body.velocity.y = Math.max(-8, tank.body.velocity.y);
@@ -793,6 +1022,7 @@ class TankArena {
         tank.cooldown = tank.spec.reload;
       }
       tank.group.rotation.y = tank.yaw;
+      tank.turret.rotation.y = tank.aimYaw - tank.yaw;
       if (tank.hitFlash > 0) {
         tank.hitFlash -= dt;
         if (tank.hitFlash <= 0) { tank.mainMaterial.emissive.set('#000000'); tank.mainMaterial.emissiveIntensity = 0; }
@@ -838,7 +1068,7 @@ class TankArena {
     const aspect = Math.max(0.55, this.camera.aspect || 1);
     const fitForDepth = spanZ / (2 * tanHalfFov);
     const fitForWidth = spanX / (2 * tanHalfFov * aspect);
-    const desiredHeight = THREE.MathUtils.clamp(Math.max(fitForDepth, fitForWidth, 66) * this.cameraZoom, 66, 245);
+    const desiredHeight = THREE.MathUtils.clamp(Math.max(fitForDepth, fitForWidth, 70) * this.cameraZoom * 1.14, 70, 260);
     const centerX = (minX + maxX) / 2;
     const centerZ = (minZ + maxZ) / 2;
     const smooth = 1 - Math.exp(-Math.max(0.001, delta) * 3.4);
@@ -847,8 +1077,8 @@ class TankArena {
     this.cameraTarget.z = THREE.MathUtils.lerp(this.cameraTarget.z, centerZ, smooth);
     this.cameraFitHeight = THREE.MathUtils.lerp(this.cameraFitHeight, desiredHeight, smooth);
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.cameraTarget.x, smooth);
-    this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, this.cameraTarget.z, smooth);
-    this.camera.position.y = this.cameraFitHeight;
+    this.camera.position.y = this.cameraFitHeight * .94;
+    this.camera.position.z = this.cameraTarget.z + this.cameraFitHeight * .34;
     this.camera.lookAt(this.cameraTarget.x, 0, this.cameraTarget.z);
   }
 
